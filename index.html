@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Straight Lines All the Way Down: How ReLU Networks Fold Space and Fail to Extrapolate</title>
+  <style>
+    :root {
+      --bg: #fcfbf9;
+      --surface: #ffffff;
+      --surface-alt: #f4f1ea;
+      --border: #e2ddd3;
+      --text: #1e293b;
+      --muted: #5b6472;
+      --data: #334155;
+      --theta: #7c3aed;
+      --theta-bg: #f3e8ff;
+      --act: #0f766e;
+      --act-bg: #ccfbf1;
+      --phi: #b45309;
+      --phi-bg: #fef3c7;
+      --extrap: #dc2626;
+      --extrap-bg: #fee2e2;
+      --u1: #2563eb;
+      --u2: #d97706;
+      --u3: #059669;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --serif: Georgia, Cambria, "Times New Roman", Times, serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--serif);
+      line-height: 1.68;
+      font-size: 17.5px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: linear-gradient(90deg, var(--act), var(--theta));
+      z-index: 100;
+      transition: width 0.08s linear;
+    }
+
+    .page-grid {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 1.25rem 4rem;
+      display: grid;
+      grid-template-columns: minmax(0, 720px) minmax(0, 260px);
+      gap: 0 2.5rem;
+      justify-content: center;
+    }
+
+    header, main { grid-column: 1; }
+
+    header {
+      margin: 3.1rem 0 1.7rem;
+      padding-bottom: 1.35rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .kicker {
+      font-family: var(--sans);
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--act);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--sans);
+      font-size: clamp(1.8rem, 3.8vw, 2.36rem);
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+      margin: 0 0 0.7rem;
+      color: #0f172a;
+    }
+
+    .subtitle {
+      font-size: 1.07rem;
+      color: var(--muted);
+      margin: 0;
+      font-style: italic;
+    }
+
+    h2 {
+      font-family: var(--sans);
+      font-size: 1.35rem;
+      margin: 2.1rem 0 0.7rem;
+      color: #0f172a;
+      letter-spacing: -0.01em;
+    }
+
+    p { margin: 0 0 1.05rem; }
+
+    .tok {
+      font-family: var(--serif);
+      font-style: italic;
+      padding: 0.05rem 0.28rem;
+      border-radius: 4px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .tok-theta { color: var(--theta); background: var(--theta-bg); }
+    .tok-act { color: var(--act); background: var(--act-bg); }
+    .tok-phi { color: var(--phi); background: var(--phi-bg); }
+    .tok-ext { color: var(--extrap); background: var(--extrap-bg); }
+    .tok-data { color: var(--data); background: #e2e8f0; }
+
+    .formula-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3.5px solid var(--act);
+      border-radius: 0 8px 8px 0;
+      padding: 0.85rem 1.05rem;
+      margin: 1.1rem 0;
+    }
+
+    .formula-line {
+      font-size: 1.03rem;
+      overflow-x: auto;
+      padding-bottom: 0.35rem;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      font-family: var(--sans);
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding-top: 0.45rem;
+      border-top: 1px dashed var(--border);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+    }
+
+    .swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .note-anchor { position: relative; }
+
+    aside.sidenote {
+      font-family: var(--sans);
+      font-size: 0.77rem;
+      line-height: 1.45;
+      color: var(--muted);
+      border-left: 2px solid var(--border);
+      padding-left: 0.75rem;
+      margin: 0.4rem 0 1rem;
+    }
+
+    @media (min-width: 1060px) {
+      aside.sidenote {
+        position: absolute;
+        left: calc(100% + 2.5rem);
+        top: 0;
+        width: 245px;
+        margin: 0;
+      }
+    }
+
+    @media (max-width: 1059px) {
+      .page-grid { grid-template-columns: minmax(0, 720px); }
+    }
+
+    .lab {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem;
+      margin: 1.65rem 0;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+      font-family: var(--sans);
+    }
+
+    .lab-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.65rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .lab-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+
+    button {
+      font-family: var(--sans);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 0.35rem 0.62rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    button:hover { background: var(--surface-alt); }
+    button.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    button.warn.active {
+      background: var(--extrap);
+      border-color: var(--extrap);
+      color: #ffffff;
+    }
+    button.primary {
+      background: var(--act);
+      color: #ffffff;
+      border-color: var(--act);
+    }
+    button.primary:hover { filter: brightness(1.08); }
+
+    .live-eq-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.5rem 0.7rem;
+      margin-bottom: 0.65rem;
+      background: var(--surface-alt);
+      border-radius: 7px;
+      font-family: var(--mono);
+      font-size: 0.77rem;
+    }
+
+    .eq-term {
+      padding: 0.14rem 0.42rem;
+      border-radius: 4px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      transition: opacity 0.12s ease;
+    }
+    .eq-term.off { opacity: 0.36; }
+    .eq-term.on { font-weight: 700; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); }
+
+    canvas {
+      display: block;
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      touch-action: none;
+    }
+
+    .controls-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+      margin: 0.75rem 0;
+      background: var(--surface-alt);
+      padding: 0.75rem;
+      border-radius: 8px;
+    }
+
+    .controls-row.four-col {
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    }
+
+    .control {
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+      font-size: 0.77rem;
+    }
+
+    .control label {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    input[type="range"] { width: 100%; accent-color: var(--act); cursor: pointer; }
+
+    .two-up {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-top: 0.45rem;
+    }
+
+    @media (max-width: 680px) {
+      .two-up { grid-template-columns: 1fr; }
+    }
+
+    .panel-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 0.28rem;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .hover-bar {
+      margin-top: 0.55rem;
+      padding: 0.45rem 0.7rem;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      font-size: 0.78rem;
+      font-family: var(--mono);
+      color: #0f172a;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .readout-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.6rem;
+      margin-top: 0.7rem;
+    }
+
+    .stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0.45rem 0.65rem;
+    }
+
+    .stat-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .stat-val {
+      font-size: 0.92rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      margin-top: 0.1rem;
+    }
+
+    .caption {
+      font-size: 0.79rem;
+      color: var(--muted);
+      margin-top: 0.6rem;
+      line-height: 1.42;
+    }
+
+    .references {
+      margin-top: 2.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .references ol { padding-left: 1.2rem; margin: 0.5rem 0 0; }
+    .references li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+  <div id="progress-bar"></div>
+
+  <div class="page-grid">
+    <header>
+      <h1>Straight Lines All the Way Down: How ReLU Networks Fold Space and Fail to Extrapolate</h1>
+      <p class="subtitle">
+        A single <span style="font-style:normal;">sin(<i>x</i>)</span> puzzle reveals how hinges mimic curves, why depth folds space like origami, and why prediction shatters at <i>x</i> = 50.
+      </p>
+    </header>
+
+    <main>
+      <p>
+        Train a standard ReLU network on <span class="tok tok-data"><i>y</i> = sin(<i>x</i>)</span> over <i>x</i> ∈ [0, 10], and it traces the wave smoothly. It looks as if the network learned trigonometry.
+      </p>
+      <p>
+        Yet inside that network there is not a single curve—only straight segments glued together at sharp bends. Ask the same trained network to predict at <span class="tok tok-ext"><i>x</i> = 50</span>, and its smooth wave exits along a straight ray.
+      </p>
+
+      <h2>1. One Layer: Hinges, Not Curves</h2>
+      <div class="note-anchor">
+        <p>
+          Without a nonlinear activation, stacked weights and biases collapse into one line. A shallow ReLU network breaks linearity with a single hinge, ReLU[<i>z</i>] = max(0, <i>z</i>):
+        </p>
+        <aside class="sidenote">
+          <strong>Why ReLU beat Sigmoid:</strong> Sigmoid saturates near 0 and 1, shrinking gradients in both tails. Active ReLU units keep an exact slope of 1, sustaining gradient flow.
+        </aside>
+      </div>
+
+      <div class="formula-card">
+        <div class="formula-line">
+          <i>ŷ</i>(<i>x</i>) = <span class="tok tok-phi"><i>ϕ</i><sub>0</sub></span> + ∑<sub><i>d</i>=1..<i>D</i></sub>
+          <span class="tok tok-phi"><i>ϕ<sub>d</sub></i></span> ·
+          <span class="tok tok-act"><i>h<sub>d</sub></i></span>(<i>x</i>),
+          &nbsp;&nbsp;&nbsp;where&nbsp;&nbsp;
+          <span class="tok tok-act"><i>h<sub>d</sub></i></span>(<i>x</i>) = a[ <span class="tok tok-theta"><i>θ</i><sub><i>d</i>0</sub> + <i>θ</i><sub><i>d</i>1</sub><i>x</i></span> ]
+        </div>
+        <div class="legend-row">
+          <span class="legend-item"><span class="swatch" style="background:var(--theta)"></span>Input bias &amp; weight (<i>θ</i><sub><i>d</i>0</sub>, <i>θ</i><sub><i>d</i>1</sub>): place hinges</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--act)"></span>Activations (<i>h<sub>d</sub></i>): ON (slope 1) / OFF (0)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--phi)"></span>Output bias &amp; weights (<i>ϕ</i><sub>0</sub>, <i>ϕ<sub>d</sub></i>): offset &amp; slope jumps</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--extrap)"></span>Extrapolation (<i>x</i> &gt; 10)</span>
+        </div>
+      </div>
+
+      <p>
+        Each unit <span class="tok tok-act"><i>h<sub>d</sub></i></span> bends at one <strong>hinge</strong> where <span class="tok tok-theta"><i>θ</i><sub><i>d</i>0</sub> + <i>θ</i><sub><i>d</i>1</sub><i>x</i> = 0</span>. Below zero it clips <em>OFF</em>; above zero it rises <em>ON</em>. Between hinges, active units stay fixed, forming a linear segment whose slope sums the active <span class="tok tok-phi"><i>ϕ<sub>d</sub></i></span><span class="tok tok-theta"><i>θ</i><sub><i>d</i>1</sub></span> terms.
+      </p>
+
+      <!-- INTERACTIVE LAB 1 -->
+      <section class="lab" id="lab1">
+        <div class="lab-header">
+          <span class="lab-title">Interactive 1: Hinges on sin(<i>x</i>) &amp; the <i>x</i> = 50 Breakdown</span>
+          <div class="btn-group">
+            <button id="modeDragBtn" class="active">3-Unit Builder</button>
+            <button id="modeTrainBtn">Adam-Trained MLP</button>
+            <button id="zoom50Btn" class="warn">Zoom to <i>x</i> = 50</button>
+          </div>
+        </div>
+
+        <div class="live-eq-bar" id="liveEqBar"></div>
+
+        <canvas id="canvas1" data-height="290" style="height:290px;"></canvas>
+
+        <div class="hover-bar" id="hoverBar1">
+          <span>Drag colored hinge circles horizontally or hover across <i>x</i> to inspect active units.</span>
+        </div>
+
+        <div class="controls-row" id="dragControls">
+          <div class="control">
+            <label><span style="color:var(--u1)">● Unit 1 Output Weight <i>ϕ</i><sub>1</sub></span><span id="w1Txt">+1.00</span></label>
+            <input type="range" id="w1Sl" min="-2.5" max="2.5" step="0.05" value="1.0" />
+          </div>
+          <div class="control">
+            <label><span style="color:var(--u2)">● Unit 2 Output Weight <i>ϕ</i><sub>2</sub></span><span id="w2Txt">-1.80</span></label>
+            <input type="range" id="w2Sl" min="-2.5" max="2.5" step="0.05" value="-1.8" />
+          </div>
+          <div class="control">
+            <label><span style="color:var(--u3)">● Unit 3 Output Weight <i>ϕ</i><sub>3</sub></span><span id="w3Txt">+1.40</span></label>
+            <input type="range" id="w3Sl" min="-2.5" max="2.5" step="0.05" value="1.4" />
+          </div>
+        </div>
+
+        <div class="controls-row" id="trainControls" style="display:none;">
+          <div class="control">
+            <label><span>Hidden Units (<i>D</i>)</span><span id="dTxt">12</span></label>
+            <input type="range" id="dSl" min="4" max="20" step="1" value="12" />
+          </div>
+          <div class="control">
+            <label><span>Activation (a[<i>z</i>])</span></label>
+            <div class="btn-group" id="actBtns">
+              <button data-act="relu" class="active">ReLU</button>
+              <button data-act="gelu">GELU</button>
+              <button data-act="sigmoid">Sigmoid</button>
+              <button data-act="sin">sin(<i>z</i>) Cure</button>
+            </div>
+          </div>
+          <div class="control">
+            <label><span>In-Browser Adam</span><span id="seedTxt">Seed #1 · Step 280</span></label>
+            <div class="btn-group">
+              <button id="retrainBtn" class="primary">Watch Adam Train</button>
+              <button id="seedBtn">New Seed</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="readout-row">
+          <div class="stat">
+            <div class="stat-label">Segments on [0, 10]</div>
+            <div class="stat-val" id="statReg1">4</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Train MSE [0, 10]</div>
+            <div class="stat-val" id="statMse1">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">At <i>x</i> = 50 (True −0.26)</div>
+            <div class="stat-val" id="stat50" style="color:var(--extrap);">—</div>
+          </div>
+        </div>
+        <div class="caption" id="cap1">
+          Drag the colored hinge dots horizontally to bend the curve, or switch to <strong>Adam-Trained MLP</strong> and toggle <strong>Zoom to <i>x</i> = 50</strong>.
+        </div>
+      </section>
+
+      <h2>2. Why Universal Approximation Stops at <i>x</i> = 10</h2>
+      <p>
+        The Universal Approximation Theorem guarantees that wide networks can <em>represent</em> sin(<i>x</i>) on [0, 10], separating three distinct phenomena:
+      </p>
+      <p>
+        <strong>Representation</strong> holds inside [0, 10], but <strong>optimization</strong> via Adam only moves hinges where training points supply gradients—inside [0, 10]. Hence <strong>extrapolation</strong> fails: past the rightmost hinge, ReLU and GELU shoot out linearly, while Sigmoid saturates flat. Only changing the model's inductive bias—like clicking <strong>sin(<i>z</i>) Cure</strong> above—lets the network oscillate past <i>x</i> = 50.
+      </p>
+
+      <h2>3. Deep ReLU Origami: Folding Space Inside the Box</h2>
+      <div class="note-anchor">
+        <p>
+          If one layer of <i>D</i> units gives at most <i>D</i> + 1 segments, can depth solve sin(<i>x</i>)? Passing Layer 1's output <span class="tok tok-act"><i>z</i><sub>1</sub></span> into Layer 2 <strong>folds input space onto itself</strong>.
+        </p>
+        <aside class="sidenote">
+          <strong>Scalar bottleneck note:</strong> Visualized here with a 1D intermediate scalar <i>z</i><sub>1</sub>, this is a constrained special case of a general deep MLP passing full vectors with independent weights between layers.
+        </aside>
+      </div>
+      <p>
+        When Layer 1 folds [0, 10] back and forth <i>F</i> times across [−1, 1], distinct inputs stack onto the same <span class="tok tok-act"><i>z</i><sub>1</sub></span>. A single Layer-2 hinge slices every stacked fold simultaneously—multiplying regions up to (<i>D</i> + 1)<sup><i>K</i></sup>—yet creates <em>mirror-symmetric copies</em> and stops folding past <i>x</i> = 10.
+      </p>
+
+      <!-- INTERACTIVE LAB 2 -->
+      <section class="lab" id="lab2">
+        <div class="lab-header">
+          <span class="lab-title">Interactive 2: Deep Origami — Folding [0, 10] to Build Sine Cycles</span>
+          <div class="btn-group">
+            <button id="playFoldBtn" class="primary">Animate Fold</button>
+            <button id="toggleExtrap2Btn" class="warn">Reveal <i>x</i> &gt; 10</button>
+          </div>
+        </div>
+
+        <div class="controls-row four-col">
+          <div class="control">
+            <label><span>Origami Fold</span><span id="foldPctTxt">100%</span></label>
+            <input type="range" id="foldSl" min="0" max="1" step="0.01" value="1" />
+          </div>
+          <div class="control">
+            <label><span>Layer 1 Folds (<i>F</i>)</span><span id="foldsTxt">3</span></label>
+            <input type="range" id="foldsSl" min="1" max="5" step="1" value="3" />
+          </div>
+          <div class="control">
+            <label><span>Depth (<i>K</i>)</span></label>
+            <div class="btn-group">
+              <button class="d2-btn active" data-k="2">2 Layers</button>
+              <button class="d2-btn" data-k="3">3 Layers</button>
+            </div>
+          </div>
+          <div class="control">
+            <label><span>Layer 2 Shape</span></label>
+            <div class="btn-group">
+              <button class="sh-btn active" data-sh="wave">Wave</button>
+              <button class="sh-btn" data-sh="spike">Spike</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-up">
+          <div>
+            <div class="panel-label">
+              <span>1. Folded Input &amp; Layer-2 Cut</span>
+              <span style="color:var(--phi)">orange = L2 hinges</span>
+            </div>
+            <canvas id="canvas2A" data-height="255" style="height:255px;"></canvas>
+          </div>
+          <div>
+            <div class="panel-label">
+              <span>2. Unfolded Output <i>ŷ</i>(<i>x</i>)</span>
+              <span style="color:var(--muted)">dashed = sine ref</span>
+            </div>
+            <canvas id="canvas2B" data-height="255" style="height:255px;"></canvas>
+          </div>
+        </div>
+
+        <div class="hover-bar" id="hoverBar2">
+          <span>Hover over the <strong>Output</strong> (right) to trace every <i>x</i> folded onto the same <i>z</i>!</span>
+        </div>
+
+        <div class="readout-row">
+          <div class="stat">
+            <div class="stat-label">Segments on [0, 10]</div>
+            <div class="stat-val" id="statDeepReg" style="color:var(--act);">9</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Hidden Units Used</div>
+            <div class="stat-val" id="statUnits">6</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">1-Layer Max (Same Units)</div>
+            <div class="stat-val" id="statShallowMax">7</div>
+          </div>
+        </div>
+        <div class="caption">
+          Scrub <strong>Origami Fold</strong> to fold [0, 10] back and forth under Layer 2's cuts. Toggle <strong>Spike</strong> to see mirror-image symmetry, or <strong>Reveal <i>x</i> &gt; 10</strong> to see the unfolded escape ray.
+        </div>
+      </section>
+
+      <h2>Takeaway: Architecture Is Inductive Bias</h2>
+      <p>
+        Neither width nor depth enables a standard ReLU MLP to extrapolate sin(<i>x</i>) to <i>x</i> = 50. ReLU networks construct local piecewise-linear geometry inside the observed data box and extend straight rays outside it. Achieving global periodic generalization requires periodic inductive bias—showing that out-of-distribution behavior is governed by architectural structure, not parameter count.
+      </p>
+
+      <section class="references">
+        <strong>Reference</strong>
+        <ol>
+          <li>Prince, S. J. D. (2026). <em>Understanding Deep Learning</em>, Chapters 3, 4, 6–8, 10, &amp; 20. MIT Press.</li>
+        </ol>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      window.addEventListener("scroll", function () {
+        var h = document.documentElement;
+        var pct = (h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)) * 100;
+        document.getElementById("progress-bar").style.width = Math.min(100, Math.max(0, pct)) + "%";
+      }, { passive: true });
+
+      function setupCanvas(canvas) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var rect = canvas.getBoundingClientRect();
+        var fallbackW = canvas.parentElement ? canvas.parentElement.clientWidth : 660;
+        var w = Math.max(260, Math.round(rect.width || fallbackW || 660));
+        var h = parseInt(canvas.dataset.height, 10) || 260;
+        var targetW = Math.round(w * dpr);
+        var targetH = Math.round(h * dpr);
+        canvas.style.height = h + "px";
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        var ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx: ctx, W: w, H: h };
+      }
+
+      function makeRng(seed) {
+        var a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          var t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // =========================================================
+      // LAB 1: 3-Unit Builder / Adam MLP / Zoom to x = 50
+      // =========================================================
+      (function () {
+        var canvas = document.getElementById("canvas1");
+        var liveEqBar = document.getElementById("liveEqBar");
+        var hoverBar = document.getElementById("hoverBar1");
+        var cap1 = document.getElementById("cap1");
+
+        var modeDragBtn = document.getElementById("modeDragBtn");
+        var modeTrainBtn = document.getElementById("modeTrainBtn");
+        var zoom50Btn = document.getElementById("zoom50Btn");
+        var dragControls = document.getElementById("dragControls");
+        var trainControls = document.getElementById("trainControls");
+
+        var wSliders = [
+          document.getElementById("w1Sl"),
+          document.getElementById("w2Sl"),
+          document.getElementById("w3Sl")
+        ];
+        var wTxts = [
+          document.getElementById("w1Txt"),
+          document.getElementById("w2Txt"),
+          document.getElementById("w3Txt")
+        ];
+
+        var dSl = document.getElementById("dSl");
+        var dTxt = document.getElementById("dTxt");
+        var seedTxt = document.getElementById("seedTxt");
+        var retrainBtn = document.getElementById("retrainBtn");
+        var seedBtn = document.getElementById("seedBtn");
+        var actBtns = document.querySelectorAll("#actBtns button");
+
+        var statReg1 = document.getElementById("statReg1");
+        var statMse1 = document.getElementById("statMse1");
+        var stat50 = document.getElementById("stat50");
+
+        var unitColors = ["#2563eb", "#d97706", "#059669"];
+
+        var modelMode = "drag"; // "drag" | "mlp"
+        var zoomExtrap = false;
+        var actType = "relu"; // "relu" | "gelu" | "sigmoid" | "sin"
+        var seedNum = 1;
+
+        var hinges = [2.2, 5.1, 7.8];
+        var dragWeights = [1.0, -1.8, 1.4];
+        var dragBias = -0.35;
+        var draggingIdx = -1;
+        var hoverX = null;
+
+        var mlp = null;
+        var animId = null;
+
+        var trainXs = [];
+        var trainYs = [];
+        for (var i = 0; i <= 45; i++) {
+          var xv = (i / 45) * 10;
+          trainXs.push(xv);
+          trainYs.push(Math.sin(xv));
+        }
+
+        function actFn(z, type) {
+          if (type === "relu") return z > 0 ? z : 0;
+          if (type === "sigmoid") {
+            var cz = Math.max(-30, Math.min(30, z));
+            return 1 / (1 + Math.exp(-cz));
+          }
+          if (type === "sin") return Math.sin(z);
+          var k = 0.7978845608;
+          var u = k * (z + 0.044715 * z * z * z);
+          var t = Math.tanh(Math.max(-20, Math.min(20, u)));
+          return 0.5 * z * (1 + t);
+        }
+
+        function actDeriv(z, type) {
+          if (type === "relu") return z > 0 ? 1 : 0;
+          if (type === "sigmoid") {
+            var s = actFn(z, "sigmoid");
+            return s * (1 - s);
+          }
+          if (type === "sin") return Math.cos(z);
+          var k = 0.7978845608;
+          var u = k * (z + 0.044715 * z * z * z);
+          var t = Math.tanh(Math.max(-20, Math.min(20, u)));
+          return 0.5 * (1 + t) + 0.5 * z * (1 - t * t) * k * (1 + 3 * 0.044715 * z * z);
+        }
+
+        function initMLP(D, seed) {
+          var rng = makeRng(seed * 7919 + 13);
+          var units = [];
+          for (var d = 0; d < D; d++) {
+            var th0, th1, phi;
+            if (actType === "sin") {
+              th1 = (d % 2 === 0 ? 1 : -1) * (0.85 + 0.30 * rng());
+              th0 = (rng() - 0.5) * Math.PI * 2;
+              phi = (rng() - 0.5) * 0.4;
+            } else {
+              var c = 0.25 + (d / Math.max(1, D - 1)) * 9.5 + (rng() - 0.5) * 0.35;
+              th1 = (d % 2 === 0 ? 1 : -1) * (0.75 + 0.35 * rng());
+              th0 = -th1 * c;
+              phi = (rng() - 0.5) * 0.45;
+            }
+            units.push({
+              th0: th0, th1: th1, phi: phi,
+              m0: 0, v0: 0, m1: 0, v1: 0, mp: 0, vp: 0
+            });
+          }
+          return {
+            units: units,
+            b0: 0, mb: 0, vb: 0,
+            step: 0,
+            maxSteps: actType === "sin" ? 300 : 280
+          };
+        }
+
+        function stepAdam(net) {
+          var N = trainXs.length;
+          var D = net.units.length;
+          net.step += 1;
+          var baseLr = actType === "sin" ? 0.036 : 0.045;
+          var lr = baseLr * (1 - 0.45 * Math.min(1, net.step / net.maxSteps));
+          var b1 = 0.9, b2 = 0.999, eps = 1e-8;
+          var bc1 = 1 - Math.pow(b1, net.step);
+          var bc2 = 1 - Math.pow(b2, net.step);
+          var wd = actType === "sin" ? 0.0008 : 0.0;
+
+          var gb = 0;
+          var g0 = new Float64Array(D);
+          var g1 = new Float64Array(D);
+          var gp = new Float64Array(D);
+          var zs = new Float64Array(D);
+          var hs = new Float64Array(D);
+
+          for (var i = 0; i < N; i++) {
+            var x = trainXs[i];
+            var pred = net.b0;
+            for (var d = 0; d < D; d++) {
+              var u = net.units[d];
+              var z = u.th0 + u.th1 * x;
+              var h = actFn(z, actType);
+              zs[d] = z;
+              hs[d] = h;
+              pred += u.phi * h;
+            }
+            var err = (2 / N) * (pred - trainYs[i]);
+            gb += err;
+            for (var d2 = 0; d2 < D; d2++) {
+              var u2 = net.units[d2];
+              var da = actDeriv(zs[d2], actType);
+              gp[d2] += err * hs[d2];
+              g0[d2] += err * u2.phi * da;
+              g1[d2] += err * u2.phi * da * x;
+            }
+          }
+
+          net.mb = b1 * net.mb + (1 - b1) * gb;
+          net.vb = b2 * net.vb + (1 - b2) * gb * gb;
+          net.b0 -= lr * (net.mb / bc1) / (Math.sqrt(net.vb / bc2) + eps);
+
+          for (var d3 = 0; d3 < D; d3++) {
+            var u3 = net.units[d3];
+            var gPhi = gp[d3] + wd * u3.phi;
+
+            u3.m0 = b1 * u3.m0 + (1 - b1) * g0[d3];
+            u3.v0 = b2 * u3.v0 + (1 - b2) * g0[d3] * g0[d3];
+            u3.th0 -= lr * (u3.m0 / bc1) / (Math.sqrt(u3.v0 / bc2) + eps);
+
+            u3.m1 = b1 * u3.m1 + (1 - b1) * g1[d3];
+            u3.v1 = b2 * u3.v1 + (1 - b2) * g1[d3] * g1[d3];
+            u3.th1 -= lr * (u3.m1 / bc1) / (Math.sqrt(u3.v1 / bc2) + eps);
+
+            u3.mp = b1 * u3.mp + (1 - b1) * gPhi;
+            u3.vp = b2 * u3.vp + (1 - b2) * gPhi * gPhi;
+            u3.phi -= lr * (u3.mp / bc1) / (Math.sqrt(u3.vp / bc2) + eps);
+          }
+        }
+
+        function runInstantTrain() {
+          if (animId) { cancelAnimationFrame(animId); animId = null; }
+          var D = Number(dSl.value);
+          dTxt.textContent = D;
+          mlp = initMLP(D, seedNum);
+          for (var s = 0; s < mlp.maxSteps; s++) stepAdam(mlp);
+          seedTxt.textContent = "Seed #" + seedNum + " · Step " + mlp.step;
+          updateAll();
+        }
+
+        function runAnimatedTrain() {
+          if (animId) { cancelAnimationFrame(animId); animId = null; }
+          var D = Number(dSl.value);
+          dTxt.textContent = D;
+          mlp = initMLP(D, seedNum);
+          function frame() {
+            for (var k = 0; k < 5 && mlp.step < mlp.maxSteps; k++) stepAdam(mlp);
+            seedTxt.textContent = "Seed #" + seedNum + " · Step " + mlp.step;
+            updateAll();
+            if (mlp.step < mlp.maxSteps) {
+              animId = requestAnimationFrame(frame);
+            } else {
+              animId = null;
+            }
+          }
+          animId = requestAnimationFrame(frame);
+        }
+
+        function evalCurrent(x) {
+          if (modelMode === "drag") {
+            var y = dragBias;
+            var slope = 0;
+            var active = [];
+            for (var d = 0; d < 3; d++) {
+              var z = x - hinges[d];
+              var h = z > 0 ? z : 0;
+              y += dragWeights[d] * h;
+              if (z > 0) {
+                slope += dragWeights[d];
+                active.push(true);
+              } else {
+                active.push(false);
+              }
+            }
+            return { y: y, slope: slope, active: active };
+          }
+          var yM = mlp.b0;
+          var slopeM = 0;
+          var onCount = 0;
+          for (var d2 = 0; d2 < mlp.units.length; d2++) {
+            var u = mlp.units[d2];
+            var z2 = u.th0 + u.th1 * x;
+            yM += u.phi * actFn(z2, actType);
+            slopeM += u.phi * u.th1 * actDeriv(z2, actType);
+            if (z2 > 0) onCount++;
+          }
+          return { y: yM, slope: slopeM, onCount: onCount };
+        }
+
+        function getMlpJoints() {
+          if (actType !== "relu" || !mlp) return [];
+          var js = [];
+          for (var d = 0; d < mlp.units.length; d++) {
+            var u = mlp.units[d];
+            if (Math.abs(u.th1) > 1e-4) {
+              var c = -u.th0 / u.th1;
+              if (c >= -0.5 && c <= 50.5) js.push(c);
+            }
+          }
+          return js;
+        }
+
+        function updateLiveEquation(probeX) {
+          if (modelMode === "drag") {
+            var x = probeX !== null ? probeX : 6.0;
+            var res = evalCurrent(x);
+            var fmt = function (v) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1); };
+            var terms = hinges.map(function (c, idx) {
+              var isOn = res.active[idx];
+              var col = unitColors[idx];
+              return '<span class="eq-term ' + (isOn ? "on" : "off") + '" style="border-color:' + col + ';color:' + col + ';">' +
+                fmt(dragWeights[idx]) + '·ReLU[x−' + c.toFixed(1) + ']</span>';
+            }).join(" ");
+            liveEqBar.innerHTML =
+              '<span style="color:var(--muted)">ŷ(' + x.toFixed(1) + ') =</span> ' +
+              '<span class="eq-term on" style="color:var(--phi)">' + dragBias.toFixed(2) + '</span> ' + terms;
+          } else {
+            var labelMap = { relu: "ReLU", gelu: "GELU", sigmoid: "Sigmoid", sin: "sin(z)" };
+            var actLabel = labelMap[actType];
+            var D = mlp.units.length;
+            var x2 = probeX !== null ? probeX : (zoomExtrap ? 50 : 5.0);
+            var res2 = evalCurrent(x2);
+            var stateBadge = actType === "sin"
+              ? '<span class="eq-term on" style="color:var(--act)">periodic basis</span>'
+              : '<span class="eq-term on" style="color:var(--act)">' + res2.onCount + '/' + D + ' z&gt;0</span>';
+            liveEqBar.innerHTML =
+              '<span style="color:var(--muted)">' + D + ' ' + actLabel + ' units at x=' + x2.toFixed(1) + ':</span> ' +
+              stateBadge +
+              '<span class="eq-term on" style="color:var(--phi)">ŷ = ' + res2.y.toFixed(2) + '</span>' +
+              '<span class="eq-term on" style="color:var(--data)">slope = ' + res2.slope.toFixed(2) + '</span>';
+          }
+        }
+
+        function getPlotMetrics(W, H) {
+          var padL = 46, padR = 18, padT = 20, padB = 30;
+          var xMin = zoomExtrap ? -1 : -0.4;
+          var xMax = zoomExtrap ? 51.5 : 10.4;
+          var yMin = -1.7, yMax = 1.7;
+          if (!zoomExtrap && modelMode === "drag") {
+            yMin = -2.8; yMax = 2.8;
+          } else if (zoomExtrap) {
+            var samples = [-1.5, 1.5, evalCurrent(10).y, evalCurrent(25).y, evalCurrent(50).y];
+            var lo = Math.min.apply(null, samples);
+            var hi = Math.max.apply(null, samples);
+            var pad = Math.max(0.8, (hi - lo) * 0.14);
+            yMin = Math.max(-90, lo - pad);
+            yMax = Math.min(90, hi + pad);
+          }
+          var pw = W - padL - padR;
+          var ph = H - padT - padB;
+          return {
+            padL: padL, padR: padR, padT: padT, padB: padB,
+            pw: pw, ph: ph, xMin: xMin, xMax: xMax, yMin: yMin, yMax: yMax,
+            toPx: function (x) { return padL + ((x - xMin) / (xMax - xMin)) * pw; },
+            toPy: function (y) { return padT + ((yMax - y) / (yMax - yMin)) * ph; },
+            fromPx: function (px) { return xMin + ((px - padL) / pw) * (xMax - xMin); }
+          };
+        }
+
+        function draw() {
+          var setup = setupCanvas(canvas);
+          var ctx = setup.ctx, W = setup.W, H = setup.H;
+          ctx.clearRect(0, 0, W, H);
+          var m = getPlotMetrics(W, H);
+
+          var x0 = Math.max(m.padL, m.toPx(0));
+          var x10 = Math.min(W - m.padR, m.toPx(10));
+          ctx.fillStyle = "rgba(15, 118, 110, 0.065)";
+          ctx.fillRect(x0, m.padT, Math.max(0, x10 - x0), m.ph);
+
+          if (zoomExtrap) {
+            ctx.fillStyle = "rgba(220, 38, 38, 0.04)";
+            ctx.fillRect(x10, m.padT, W - m.padR - x10, m.ph);
+            ctx.font = "bold 10.5px sans-serif";
+            ctx.fillStyle = "#0f766e";
+            ctx.fillText("TRAIN [0,10]", x0 + 4, m.padT + 14);
+            ctx.fillStyle = actType === "sin" && modelMode === "mlp" ? "#0f766e" : "#dc2626";
+            ctx.fillText(
+              actType === "sin" && modelMode === "mlp"
+                ? "EXTRAPOLATION: PERIODIC BASIS HOLDS"
+                : "EXTRAPOLATION ZONE (no hinges placed here)",
+              x10 + 10, m.padT + 14
+            );
+          }
+
+          if (m.yMin < 0 && m.yMax > 0) {
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(m.padL, m.toPy(0));
+            ctx.lineTo(W - m.padR, m.toPy(0));
+            ctx.stroke();
+          }
+
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          if (modelMode === "drag") {
+            hinges.forEach(function (c, idx) {
+              ctx.strokeStyle = unitColors[idx];
+              ctx.globalAlpha = 0.45;
+              ctx.beginPath();
+              ctx.moveTo(m.toPx(c), m.padT);
+              ctx.lineTo(m.toPx(c), H - m.padB);
+              ctx.stroke();
+            });
+          } else {
+            ctx.strokeStyle = "rgba(124, 58, 237, 0.35)";
+            getMlpJoints().forEach(function (j) {
+              var jx = m.toPx(j);
+              if (jx >= m.padL && jx <= W - m.padR) {
+                ctx.beginPath();
+                ctx.moveTo(jx, m.padT);
+                ctx.lineTo(jx, H - m.padB);
+                ctx.stroke();
+              }
+            });
+          }
+          ctx.restore();
+
+          if (modelMode === "drag") {
+            for (var d = 0; d < 3; d++) {
+              ctx.save();
+              ctx.strokeStyle = unitColors[d];
+              ctx.globalAlpha = 0.32;
+              ctx.lineWidth = 1.5;
+              ctx.setLineDash([4, 3]);
+              ctx.beginPath();
+              for (var i = 0; i <= 160; i++) {
+                var x = m.xMin + (i / 160) * (m.xMax - m.xMin);
+                var y = dragWeights[d] * Math.max(0, x - hinges[d]);
+                if (i === 0) ctx.moveTo(m.toPx(x), m.toPy(y));
+                else ctx.lineTo(m.toPx(x), m.toPy(y));
+              }
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+
+          ctx.save();
+          ctx.strokeStyle = "#64748b";
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          var nSteps = zoomExtrap ? 750 : 280;
+          for (var i2 = 0; i2 <= nSteps; i2++) {
+            var x2 = m.xMin + (i2 / nSteps) * (m.xMax - m.xMin);
+            var y2 = Math.sin(x2);
+            if (i2 === 0) ctx.moveTo(m.toPx(x2), m.toPy(y2));
+            else ctx.lineTo(m.toPx(x2), m.toPy(y2));
+          }
+          ctx.stroke();
+          ctx.restore();
+
+          function drawSeg(xStart, xEnd, color) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2.7;
+            ctx.beginPath();
+            var steps = zoomExtrap ? 400 : 240;
+            for (var s = 0; s <= steps; s++) {
+              var xs = xStart + (s / steps) * (xEnd - xStart);
+              var ys = evalCurrent(xs).y;
+              if (s === 0) ctx.moveTo(m.toPx(xs), m.toPy(ys));
+              else ctx.lineTo(m.toPx(xs), m.toPy(ys));
+            }
+            ctx.stroke();
+          }
+
+          drawSeg(m.xMin, Math.min(10, m.xMax), "#0f766e");
+          if (m.xMax > 10) {
+            var extCol = (modelMode === "mlp" && actType === "sin") ? "#0f766e" : "#dc2626";
+            drawSeg(10, m.xMax, extCol);
+          }
+
+          if (modelMode === "drag") {
+            hinges.forEach(function (c, idx) {
+              var px = m.toPx(c);
+              var py = m.toPy(evalCurrent(c).y);
+              if (px >= m.padL && px <= W - m.padR) {
+                ctx.fillStyle = "#ffffff";
+                ctx.strokeStyle = unitColors[idx];
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(px, py, 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = unitColors[idx];
+                ctx.font = "bold 11px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("c" + (idx + 1), px, py - 12);
+              }
+            });
+          }
+
+          if (zoomExtrap) {
+            var p50 = evalCurrent(50).y;
+            var t50 = Math.sin(50);
+            var px50 = m.toPx(50);
+            ctx.save();
+            ctx.strokeStyle = "#dc2626";
+            ctx.setLineDash([2, 2]);
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(px50, m.toPy(t50));
+            ctx.lineTo(px50, m.toPy(p50));
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = (modelMode === "mlp" && actType === "sin") ? "#0f766e" : "#dc2626";
+            ctx.beginPath(); ctx.arc(px50, m.toPy(p50), 5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#334155";
+            ctx.beginPath(); ctx.arc(px50, m.toPy(t50), 4, 0, Math.PI * 2); ctx.fill();
+          }
+
+          ctx.strokeStyle = "#64748b";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(m.padL, m.padT, m.pw, m.ph);
+
+          ctx.fillStyle = "#475569";
+          ctx.font = "11px monospace";
+          ctx.textAlign = "center";
+          var ticks = zoomExtrap ? [0, 10, 20, 30, 40, 50] : [0, 2, 4, 6, 8, 10];
+          ticks.forEach(function (t) { ctx.fillText(String(t), m.toPx(t), H - m.padB + 15); });
+          ctx.textAlign = "right";
+          [m.yMin, (m.yMin + m.yMax) / 2, m.yMax].forEach(function (yt) {
+            ctx.fillText(yt.toFixed(1), m.padL - 6, m.toPy(yt) + 4);
+          });
+
+          if (hoverX !== null && hoverX >= m.xMin && hoverX <= m.xMax) {
+            var res = evalCurrent(hoverX);
+            var cx = m.toPx(hoverX), cy = m.toPy(res.y);
+            ctx.strokeStyle = "#1e293b";
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(cx, m.padT);
+            ctx.lineTo(cx, H - m.padB);
+            ctx.stroke();
+
+            ctx.fillStyle = hoverX > 10 && !(modelMode === "mlp" && actType === "sin") ? "#dc2626" : "#0f766e";
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (modelMode === "drag") {
+              var states = res.active.map(function (on, idx) {
+                return "h" + (idx + 1) + ":" + (on ? "ON" : "off");
+              }).join(" ");
+              hoverBar.innerHTML =
+                "<span>x = " + hoverX.toFixed(2) + " | ŷ = " + res.y.toFixed(2) + " | slope = " + res.slope.toFixed(2) + "</span>" +
+                '<span style="color:var(--act)">' + states + "</span>";
+            } else {
+              hoverBar.innerHTML =
+                "<span>x = " + hoverX.toFixed(2) + " | ŷ = " + res.y.toFixed(2) + " vs sin(x) = " + Math.sin(hoverX).toFixed(2) + "</span>" +
+                '<span style="color:var(--phi)">local slope = ' + res.slope.toFixed(2) + "</span>";
+            }
+          }
+        }
+
+        function updateAll() {
+          var mse = 0;
+          for (var i = 0; i < trainXs.length; i++) {
+            var d = evalCurrent(trainXs[i]).y - trainYs[i];
+            mse += d * d;
+          }
+          mse /= trainXs.length;
+          statMse1.textContent = mse.toFixed(4);
+
+          if (modelMode === "drag") {
+            statReg1.textContent = "4";
+          } else if (actType === "relu") {
+            var inBox = getMlpJoints().filter(function (j) { return j > 0 && j < 10; }).length;
+            statReg1.textContent = String(inBox + 1);
+          } else {
+            statReg1.textContent = "Smooth";
+          }
+
+          var p50 = evalCurrent(50).y;
+          stat50.textContent = (p50 >= 0 ? "+" : "") + p50.toFixed(2);
+          stat50.style.color = (modelMode === "mlp" && actType === "sin") ? "var(--act)" : "var(--extrap)";
+          updateLiveEquation(hoverX);
+          draw();
+        }
+
+        function syncModeUI() {
+          modeDragBtn.classList.toggle("active", modelMode === "drag");
+          modeTrainBtn.classList.toggle("active", modelMode === "mlp");
+          zoom50Btn.classList.toggle("active", zoomExtrap);
+          dragControls.style.display = modelMode === "drag" ? "grid" : "none";
+          trainControls.style.display = modelMode === "mlp" ? "grid" : "none";
+
+          if (zoomExtrap) {
+            cap1.innerHTML = (modelMode === "mlp" && actType === "sin")
+              ? "With <strong>sin(z)</strong> activations, the network learns periodic structure on [0, 10] that persists out to <i>x</i> = 50."
+              : "Zoomed out to <i>x</i> = 50: with no hinges placed beyond <i>x</i> = 10, ReLU/GELU shoot off straight and Sigmoid flattens.";
+          } else {
+            cap1.innerHTML = modelMode === "drag"
+              ? "Drag the colored hinge circles horizontally to bend the curve. Notice faint ReLU rays summing into ŷ(x)."
+              : "Click <strong>Watch Adam Train</strong> or <strong>New Seed</strong> to see hinges form inside [0, 10]. Compare ReLU vs. Sigmoid vs. sin(z).";
+          }
+          updateAll();
+        }
+
+        canvas.addEventListener("pointerdown", function (e) {
+          if (modelMode !== "drag") return;
+          var rect = canvas.getBoundingClientRect();
+          var px = e.clientX - rect.left;
+          var py = e.clientY - rect.top;
+          var h = parseInt(canvas.dataset.height, 10) || 290;
+          var m = getPlotMetrics(rect.width, h);
+          var best = -1, bestDist = 22;
+          hinges.forEach(function (c, idx) {
+            var dist = Math.hypot(px - m.toPx(c), py - m.toPy(evalCurrent(c).y));
+            if (dist < bestDist) { bestDist = dist; best = idx; }
+          });
+          if (best !== -1) {
+            draggingIdx = best;
+            if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+          }
+        });
+
+        canvas.addEventListener("pointermove", function (e) {
+          var rect = canvas.getBoundingClientRect();
+          var px = e.clientX - rect.left;
+          var h = parseInt(canvas.dataset.height, 10) || 290;
+          var m = getPlotMetrics(rect.width, h);
+          var x = m.fromPx(px);
+          if (draggingIdx !== -1 && modelMode === "drag") {
+            hinges[draggingIdx] = Math.max(0.3, Math.min(9.7, x));
+            hoverX = hinges[draggingIdx];
+            updateAll();
+            return;
+          }
+          hoverX = x;
+          updateLiveEquation(hoverX);
+          draw();
+        });
+
+        canvas.addEventListener("pointerup", function () { draggingIdx = -1; });
+        canvas.addEventListener("pointerleave", function () {
+          if (draggingIdx === -1) {
+            hoverX = null;
+            hoverBar.innerHTML = "<span>Drag colored hinge circles horizontally or hover across x to inspect active units.</span>";
+            updateLiveEquation(null);
+            draw();
+          }
+        });
+
+        wSliders.forEach(function (sl, idx) {
+          sl.addEventListener("input", function () {
+            var v = Number(sl.value);
+            dragWeights[idx] = v;
+            wTxts[idx].textContent = (v >= 0 ? "+" : "") + v.toFixed(2);
+            updateAll();
+          });
+        });
+
+        modeDragBtn.addEventListener("click", function () { modelMode = "drag"; syncModeUI(); });
+        modeTrainBtn.addEventListener("click", function () { modelMode = "mlp"; syncModeUI(); });
+        zoom50Btn.addEventListener("click", function () { zoomExtrap = !zoomExtrap; syncModeUI(); });
+        dSl.addEventListener("input", runInstantTrain);
+        retrainBtn.addEventListener("click", runAnimatedTrain);
+        seedBtn.addEventListener("click", function () {
+          seedNum += 1;
+          runAnimatedTrain();
+        });
+
+        actBtns.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            actBtns.forEach(function (b) { b.classList.remove("active"); });
+            btn.classList.add("active");
+            actType = btn.dataset.act;
+            runInstantTrain();
+            syncModeUI();
+          });
+        });
+
+        window.addEventListener("resize", draw);
+        runInstantTrain();
+        syncModeUI();
+      })();
+
+      // =========================================================
+      // LAB 2: Deep ReLU Origami (Space Folding on [0, 10])
+      // =========================================================
+      (function () {
+        var canA = document.getElementById("canvas2A");
+        var canB = document.getElementById("canvas2B");
+
+        var foldSl = document.getElementById("foldSl");
+        var foldPctTxt = document.getElementById("foldPctTxt");
+        var foldsSl = document.getElementById("foldsSl");
+        var foldsTxt = document.getElementById("foldsTxt");
+        var playFoldBtn = document.getElementById("playFoldBtn");
+        var toggleExtrapBtn = document.getElementById("toggleExtrap2Btn");
+        var d2Btns = document.querySelectorAll(".d2-btn");
+        var shBtns = document.querySelectorAll(".sh-btn");
+
+        var hoverBar = document.getElementById("hoverBar2");
+        var statDeepReg = document.getElementById("statDeepReg");
+        var statUnits = document.getElementById("statUnits");
+        var statShallowMax = document.getElementById("statShallowMax");
+
+        var foldProg = 1.0;
+        var folds = 3;
+        var depthK = 2;
+        var shape = "wave";
+        var showExtrap = false;
+        var hoverX = null;
+        var animTimer = null;
+
+        function relu(z) { return z > 0 ? z : 0; }
+
+        function evalF1(x) {
+          if (folds === 1) return -1 + 0.2 * relu(x);
+          var w = 10 / folds;
+          var s = 2 / w;
+          var y = -1 + s * relu(x);
+          for (var j = 1; j < folds; j++) {
+            var sign = j % 2 === 1 ? -1 : 1;
+            y += sign * 2 * s * relu(x - j * w);
+          }
+          return y;
+        }
+
+        function evalF1b(z) {
+          return -1 + 3 * relu(z + 1) - 6 * relu(z + 1 / 3) + 6 * relu(z - 1 / 3);
+        }
+
+        function evalF2(z) {
+          if (shape === "wave") {
+            return -0.9675 + 0.45 * relu(z + 1.05) + 1.10 * relu(z + 0.45) - 1.10 * relu(z - 0.45);
+          }
+          return -0.5 + 2.8 * relu(z - 0.1) - 5.2 * relu(z - 0.55) + 3.0 * relu(z - 0.9);
+        }
+
+        function getL2Hinges() {
+          return shape === "wave" ? [-1.05, -0.45, 0.45] : [0.1, 0.55, 0.9];
+        }
+
+        function evalDeep(x) {
+          var z1 = evalF1(x);
+          var zMid = depthK === 2 ? z1 : evalF1b(z1);
+          return { z1: z1, zMid: zMid, y: evalF2(zMid) };
+        }
+
+        function xColor(x) {
+          if (x > 10) return "#dc2626";
+          var t = Math.max(0, Math.min(1, x / 10));
+          var hue = 215 - t * 185;
+          return "hsl(" + hue + ", 78%, 45%)";
+        }
+
+        function countSegments() {
+          var N = 2400;
+          var dx = 10 / N;
+          var slopes = [];
+          for (var i = 0; i < N; i++) {
+            var xc = (i + 0.5) * dx;
+            var s = (evalDeep(xc + 1e-6).y - evalDeep(xc - 1e-6).y) / 2e-6;
+            slopes.push(s);
+          }
+          var regions = 0;
+          var activeSlope = null;
+          for (var j = 0; j < slopes.length - 1; j++) {
+            if (Math.abs(slopes[j] - slopes[j + 1]) < 0.05) {
+              if (activeSlope === null || Math.abs(slopes[j] - activeSlope) > 0.12) {
+                regions++;
+                activeSlope = slopes[j];
+              }
+            }
+          }
+          return Math.max(1, regions);
+        }
+
+        function drawLeftOrigami() {
+          var setup = setupCanvas(canA);
+          var ctx = setup.ctx, W = setup.W, H = setup.H;
+          ctx.clearRect(0, 0, W, H);
+
+          var padL = 30, padR = 16;
+          var pw = W - padL - padR;
+          var zMin = showExtrap ? -1.2 : -1.15;
+          var zMax = showExtrap ? 2.6 : 1.15;
+          var toPxZ = function (z) { return padL + ((z - zMin) / (zMax - zMin)) * pw; };
+
+          var topT = 14, topH = 92;
+          var toPyTop = function (y) { return topT + ((1.25 - y) / 2.5) * topH; };
+
+          ctx.fillStyle = "rgba(15, 118, 110, 0.04)";
+          ctx.fillRect(toPxZ(-1), topT, toPxZ(1) - toPxZ(-1), topH);
+
+          var l2Hinges = getL2Hinges();
+          l2Hinges.forEach(function (hz) {
+            var hx = toPxZ(hz);
+            if (hx >= padL && hx <= W - padR) {
+              ctx.save();
+              ctx.strokeStyle = "rgba(180, 83, 9, 0.42)";
+              ctx.setLineDash([3, 3]);
+              ctx.beginPath();
+              ctx.moveTo(hx, toPyTop(evalF2(hz)));
+              ctx.lineTo(hx, H - 22);
+              ctx.stroke();
+              ctx.restore();
+            }
+          });
+
+          ctx.strokeStyle = "#b45309";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (var i = 0; i <= 200; i++) {
+            var z = zMin + (i / 200) * (zMax - zMin);
+            var y = evalF2(z);
+            if (i === 0) ctx.moveTo(toPxZ(z), toPyTop(y));
+            else ctx.lineTo(toPxZ(z), toPyTop(y));
+          }
+          ctx.stroke();
+
+          l2Hinges.forEach(function (hz) {
+            var hx = toPxZ(hz);
+            if (hx >= padL && hx <= W - padR) {
+              ctx.fillStyle = "#ffffff";
+              ctx.strokeStyle = "#b45309";
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(hx, toPyTop(evalF2(hz)), 4, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
+          });
+
+          ctx.fillStyle = "#475569";
+          ctx.font = "10.5px sans-serif";
+          ctx.fillText("Layer 2 cut f₂(z)", padL + 4, topT + 12);
+
+          var ribTop = 132, ribBot = H - 26;
+          var ribMid = (ribTop + ribBot) / 2;
+          var maxX = showExtrap ? 12.2 : 10;
+          var steps = depthK === 3 ? 360 : 260;
+          var totalFolds = depthK === 2 ? folds : folds * 3;
+
+          var pts = [];
+          for (var s = 0; s <= steps; s++) {
+            var x = (s / steps) * maxX;
+            var flatZ = -1 + (x / 10) * 2;
+            var foldedZ = evalDeep(x).zMid;
+            var zCurr = flatZ + foldProg * (foldedZ - flatZ);
+
+            var subIdx = x > 10 ? totalFolds - 1 : Math.min(totalFolds - 1, Math.floor((x / 10) * totalFolds));
+            var yFlat = ribMid;
+            var yFold = ribTop + ((subIdx + 0.5) / Math.max(1, totalFolds)) * (ribBot - ribTop);
+            var py = yFlat + foldProg * (yFold - yFlat);
+            pts.push({ x: x, z: zCurr, px: toPxZ(zCurr), py: py });
+          }
+
+          ctx.lineCap = "round";
+          var strokeW = depthK === 3 && folds >= 4 ? 2.8 : 4.0;
+          for (var p = 0; p < pts.length - 1; p++) {
+            ctx.strokeStyle = xColor(pts[p].x);
+            ctx.lineWidth = strokeW;
+            ctx.beginPath();
+            ctx.moveTo(pts[p].px, pts[p].py);
+            ctx.lineTo(pts[p + 1].px, pts[p + 1].py);
+            ctx.stroke();
+          }
+
+          ctx.strokeStyle = "#cbd5e1";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(padL, H - 20);
+          ctx.lineTo(W - padR, H - 20);
+          ctx.stroke();
+
+          ctx.fillStyle = "#64748b";
+          ctx.font = "10px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(foldProg < 0.25 ? "flat x ∈ [0, 10]" : "intermediate activation z ∈ [-1, 1]", W / 2, H - 6);
+
+          if (hoverX !== null) {
+            var res = evalDeep(hoverX);
+            var zTarget = res.zMid;
+            var hzPx = toPxZ(zTarget);
+            if (hzPx >= padL && hzPx <= W - padR) {
+              ctx.save();
+              ctx.strokeStyle = "#dc2626";
+              ctx.lineWidth = 1.4;
+              ctx.setLineDash([3, 2]);
+              ctx.beginPath();
+              ctx.moveTo(hzPx, topT);
+              ctx.lineTo(hzPx, ribBot + 4);
+              ctx.stroke();
+              ctx.restore();
+
+              ctx.fillStyle = "#b45309";
+              ctx.beginPath();
+              ctx.arc(hzPx, toPyTop(res.y), 4.5, 0, Math.PI * 2);
+              ctx.fill();
+
+              for (var k = 0; k < pts.length - 1; k++) {
+                var d1 = pts[k].z - zTarget;
+                var d2 = pts[k + 1].z - zTarget;
+                if (d1 === 0 || (d1 < 0 && d2 > 0) || (d1 > 0 && d2 < 0)) {
+                  var isHov = Math.abs(pts[k].x - hoverX) < 0.25;
+                  ctx.fillStyle = isHov ? "#dc2626" : "#0f766e";
+                  ctx.beginPath();
+                  ctx.arc(pts[k].px, pts[k].py, isHov ? 5.0 : 3.8, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+              }
+            }
+          }
+        }
+
+        function drawRightOutput() {
+          var setup = setupCanvas(canB);
+          var ctx = setup.ctx, W = setup.W, H = setup.H;
+          ctx.clearRect(0, 0, W, H);
+
+          var padL = 36, padR = 16, padT = 18, padB = 30;
+          var pw = W - padL - padR, ph = H - padT - padB;
+          var xMax = showExtrap ? 16 : 10;
+          var yMin = -1.35, yMax = showExtrap ? 2.6 : 1.35;
+          var toPx = function (x) { return padL + (x / xMax) * pw; };
+          var toPy = function (y) { return padT + ((yMax - y) / (yMax - yMin)) * ph; };
+
+          if (showExtrap) {
+            ctx.fillStyle = "rgba(220, 38, 38, 0.05)";
+            ctx.fillRect(toPx(10), padT, W - padR - toPx(10), ph);
+            ctx.fillStyle = "#dc2626";
+            ctx.font = "bold 10px sans-serif";
+            ctx.fillText("x > 10 (no more folds!)", toPx(10) + 6, padT + 14);
+          }
+
+          ctx.save();
+          ctx.strokeStyle = "#94a3b8";
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          var freq = depthK === 2 ? folds : folds * 3;
+          for (var i = 0; i <= 320; i++) {
+            var x = (i / 320) * xMax;
+            var y = shape === "wave" ? -Math.cos((Math.PI * freq * x) / 10) : Math.sin((Math.PI * freq * x) / 10);
+            if (i === 0) ctx.moveTo(toPx(x), toPy(y));
+            else ctx.lineTo(toPx(x), toPy(y));
+          }
+          ctx.stroke();
+          ctx.restore();
+
+          var steps = 420;
+          for (var s = 0; s < steps; s++) {
+            var xa = (s / steps) * xMax;
+            var xb = ((s + 1) / steps) * xMax;
+            ctx.strokeStyle = xColor(xa);
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.moveTo(toPx(xa), toPy(evalDeep(xa).y));
+            ctx.lineTo(toPx(xb), toPy(evalDeep(xb).y));
+            ctx.stroke();
+          }
+
+          ctx.strokeStyle = "#64748b";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(padL, padT, pw, ph);
+
+          ctx.fillStyle = "#475569";
+          ctx.font = "10.5px monospace";
+          ctx.textAlign = "center";
+          var ticks = showExtrap ? [0, 5, 10, 15] : [0, 2, 4, 6, 8, 10];
+          ticks.forEach(function (t) { ctx.fillText(String(t), toPx(t), H - padB + 15); });
+          ctx.textAlign = "right";
+          [-1, 0, 1].forEach(function (yt) { ctx.fillText(yt.toFixed(0), padL - 5, toPy(yt) + 4); });
+
+          if (hoverX !== null && hoverX >= 0 && hoverX <= xMax) {
+            var res = evalDeep(hoverX);
+            var cx = toPx(hoverX), cy = toPy(res.y);
+            ctx.strokeStyle = "#dc2626";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(cx, padT);
+            ctx.lineTo(cx, H - padB);
+            ctx.stroke();
+
+            ctx.fillStyle = "#dc2626";
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            var copies = depthK === 2 ? folds : folds * 3;
+            hoverBar.innerHTML =
+              "<span>x = " + hoverX.toFixed(2) + " → z = " + res.zMid.toFixed(2) + " → ŷ = " + res.y.toFixed(2) + "</span>" +
+              '<span style="color:var(--act)">' + (hoverX > 10 ? "unfolded ray!" : "shares fold with ~" + copies + " inputs") + "</span>";
+          }
+        }
+
+        function renderAll() {
+          foldPctTxt.textContent = Math.round(foldProg * 100) + "%";
+          foldsTxt.textContent = String(folds);
+          var segs = countSegments();
+          var totalUnits = depthK === 2 ? (folds + 3) : (folds + 6);
+          statDeepReg.textContent = String(segs);
+          statUnits.textContent = String(totalUnits);
+          statShallowMax.textContent = String(totalUnits + 1);
+          drawLeftOrigami();
+          drawRightOutput();
+        }
+
+        canB.addEventListener("pointermove", function (e) {
+          var rect = canB.getBoundingClientRect();
+          var px = e.clientX - rect.left;
+          var padL = 36, padR = 16, pw = rect.width - padL - padR;
+          var xMax = showExtrap ? 16 : 10;
+          var x = ((px - padL) / pw) * xMax;
+          if (x >= 0 && x <= xMax) {
+            hoverX = x;
+            renderAll();
+          }
+        });
+
+        canB.addEventListener("pointerleave", function () {
+          hoverX = null;
+          hoverBar.innerHTML = "<span>Hover over the <strong>Output</strong> (right) to trace every x folded onto the same z!</span>";
+          renderAll();
+        });
+
+        foldSl.addEventListener("input", function () {
+          foldProg = Number(foldSl.value);
+          renderAll();
+        });
+
+        foldsSl.addEventListener("input", function () {
+          folds = Number(foldsSl.value);
+          renderAll();
+        });
+
+        playFoldBtn.addEventListener("click", function () {
+          if (animTimer) { cancelAnimationFrame(animTimer); animTimer = null; }
+          var start = null;
+          foldProg = 0;
+          function step(ts) {
+            if (!start) start = ts;
+            var t = Math.min(1, (ts - start) / 1450);
+            foldProg = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            foldSl.value = foldProg.toFixed(2);
+            renderAll();
+            if (t < 1) animTimer = requestAnimationFrame(step);
+            else animTimer = null;
+          }
+          animTimer = requestAnimationFrame(step);
+        });
+
+        toggleExtrapBtn.addEventListener("click", function () {
+          showExtrap = !showExtrap;
+          toggleExtrapBtn.classList.toggle("active", showExtrap);
+          renderAll();
+        });
+
+        d2Btns.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            d2Btns.forEach(function (b) { b.classList.remove("active"); });
+            btn.classList.add("active");
+            depthK = Number(btn.dataset.k);
+            renderAll();
+          });
+        });
+
+        shBtns.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            shBtns.forEach(function (b) { b.classList.remove("active"); });
+            btn.classList.add("active");
+            shape = btn.dataset.sh;
+            renderAll();
+          });
+        });
+
+        window.addEventListener("resize", renderAll);
+        renderAll();
+      })();
+    })();
+  </script>
+</body>
+</html>
