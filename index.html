@@ -488,7 +488,7 @@
               <button data-act="relu" class="active">ReLU</button>
               <button data-act="gelu">GELU</button>
               <button data-act="sigmoid">Sigmoid</button>
-              <button data-act="sin">sin(<i>z</i>) Cure</button>
+              <button data-act="sin">sin(<i>z</i>)</button>
             </div>
           </div>
           <div class="control">
@@ -524,7 +524,7 @@
         The Universal Approximation Theorem guarantees that wide networks can <em>represent</em> sin(<i>x</i>) on [0, 10], separating three distinct phenomena:
       </p>
       <p>
-        <strong>Representation</strong> holds inside [0, 10], but <strong>optimization</strong> via Adam only moves hinges where training points supply gradients—inside [0, 10]. Hence <strong>extrapolation</strong> fails: past the rightmost hinge, ReLU and GELU shoot out linearly, while Sigmoid saturates flat. Only changing the model's inductive bias—like clicking <strong>sin(<i>z</i>) Cure</strong> above—lets the network oscillate past <i>x</i> = 50.
+        <strong>Representation</strong> holds inside [0, 10], but <strong>optimization</strong> via Adam only moves hinges where training points supply gradients—inside [0, 10]. Hence <strong>extrapolation</strong> fails: past the rightmost hinge, ReLU and GELU shoot out linearly, while Sigmoid saturates flat. Only changing the model's inductive bias—like clicking <strong>sin(<i>z</i>)</strong> above—lets the network oscillate past <i>x</i> = 50.
       </p>
 
       <h2>3. Deep ReLU Origami: Folding Space Inside the Box</h2>
