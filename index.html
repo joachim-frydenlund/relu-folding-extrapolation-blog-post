@@ -449,7 +449,7 @@
           <span class="lab-title">Interactive 1: Hinges on sin(<i>x</i>) &amp; the <i>x</i> = 50 Breakdown</span>
           <div class="btn-group">
             <button id="modeDragBtn" class="active">3-Unit Builder</button>
-            <button id="modeTrainBtn">Adam-Trained MLP</button>
+            <button id="modeTrainBtn">Adam-Trained Network</button>
             <button id="zoom50Btn" class="warn">Zoom to <i>x</i> = 50</button>
           </div>
         </div>
@@ -515,7 +515,7 @@
           </div>
         </div>
         <div class="caption" id="cap1">
-          Drag the colored hinge dots horizontally to bend the curve, or switch to <strong>Adam-Trained MLP</strong> and toggle <strong>Zoom to <i>x</i> = 50</strong>.
+          Drag the colored hinge dots horizontally to bend the curve, or switch to <strong>Adam-Trained Network</strong> and toggle <strong>Zoom to <i>x</i> = 50</strong>.
         </div>
       </section>
 
@@ -533,7 +533,7 @@
           If one layer of <i>D</i> units gives at most <i>D</i> + 1 segments, can depth solve sin(<i>x</i>)? Passing Layer 1's output <span class="tok tok-act"><i>z</i><sub>1</sub></span> into Layer 2 <strong>folds input space onto itself</strong>.
         </p>
         <aside class="sidenote">
-          <strong>Scalar bottleneck note:</strong> Visualized here with a 1D intermediate scalar <i>z</i><sub>1</sub>, this is a constrained special case of a general deep MLP passing full vectors with independent weights between layers.
+          <strong>Scalar bottleneck note:</strong> Visualized here with a 1D intermediate scalar <i>z</i><sub>1</sub>, this is a constrained special case of a general fully connected deep network passing full vectors with independent weights between layers.
         </aside>
       </div>
       <p>
@@ -617,7 +617,7 @@
 
       <h2>Takeaway: Architecture Is Inductive Bias</h2>
       <p>
-        Neither width nor depth enables a standard ReLU MLP to extrapolate sin(<i>x</i>) to <i>x</i> = 50. ReLU networks construct local piecewise-linear geometry inside the observed data box and extend straight rays outside it. Achieving global periodic generalization requires periodic inductive bias—showing that out-of-distribution behavior is governed by architectural structure, not parameter count.
+        Neither width nor depth enables a standard fully connected ReLU network to extrapolate sin(<i>x</i>) to <i>x</i> = 50. ReLU networks construct local piecewise-linear geometry inside the observed data box and extend straight rays outside it. Achieving global periodic generalization requires periodic inductive bias—showing that out-of-distribution behavior is governed by architectural structure, not parameter count.
       </p>
 
       <section class="references">
